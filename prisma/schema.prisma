@@ -1,0 +1,180 @@
+generator client {
+  provider   = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(uuid())
+  name                String
+  email               String               @unique
+  password            String
+  role                Role
+  createdAt           DateTime             @default(now())
+  directorCode        DirectorCode?        @unique
+  isActive            Boolean              @default(true)
+  updatedAt           DateTime             @updatedAt
+  auditLogs           AuditLog[]           @relation("UserAuditLogs")
+  alerts              AlertLog[]
+  uploadedDocs        Document[]
+  allottedTenders     Tender[]             @relation("AllottedDirector")
+  searchedTenders     Tender[]             @relation("SearchBy")
+  closedTenders       Tender[]             @relation("ClosedBy")
+  passwordResetTokens PasswordResetToken[]
+
+  @@index([role])
+  @@index([directorCode])
+}
+
+model Tender {
+  id                   String               @id @default(uuid())
+  tenderPublishDate    DateTime?
+  searchDate           DateTime
+  submissionDeadline   DateTime
+  companyName          String
+  tenderSubject        String
+  tenderNumber         String?
+  location             String?
+  categories           TenderCategory[]
+  alerts               AlertLog[]
+  goNoGoStatus         GoNoGoStatus?
+  qualificationStatus  QualificationStatus?
+  searchById           String
+  remarks1             String?
+  remarks2             String?
+  remarks3             String?
+  remarks4             String?
+  aiSummary            String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  allottedDirectorCode DirectorCode?
+  auditLogs            AuditLog[]           @relation("TenderAuditLogs")
+  documents            Document[]
+  searchBy             User                 @relation("SearchBy", fields: [searchById], references: [id])
+
+  allottedDirector User? @relation("AllottedDirector", fields: [allottedDirectorCode], references: [directorCode])
+
+  isActive     Boolean   @default(true)
+  archivedAt   DateTime?
+  archivedById String?
+  archivedBy   User?     @relation("ClosedBy", fields: [archivedById], references: [id])
+
+  @@index([searchDate])
+  @@index([submissionDeadline])
+  @@index([companyName])
+  @@index([goNoGoStatus])
+  @@index([allottedDirectorCode])
+  @@index([isActive])
+}
+
+model Document {
+  id           String   @id @default(uuid())
+  tenderId     String
+  fileName     String
+  fileUrl      String
+  uploadedById String
+  uploadedAt   DateTime @default(now())
+  tender       Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+
+  @@index([tenderId])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  entity      String
+  entityId    String
+  action      String
+  oldData     Json?
+  newData     Json?
+  changedById String
+  tenderId    String?
+  createdAt   DateTime @default(now())
+  changedBy   User     @relation("UserAuditLogs", fields: [changedById], references: [id])
+  tender      Tender?  @relation("TenderAuditLogs", fields: [tenderId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([changedById])
+}
+
+/// Add near the bottom of prisma/schema.prisma
+
+enum NotificationMethod {
+  EMAIL
+  SLACK
+}
+
+model AlertLog {
+  id             String             @id @default(uuid())
+  tenderId       String
+  directorId     String
+  method         NotificationMethod
+  alertedAt      DateTime           @default(now())
+  daysToDeadline Int
+
+  // relations
+  tender   Tender @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  director User   @relation(fields: [directorId], references: [id], onDelete: Cascade)
+
+  @@index([tenderId])
+  @@index([directorId])
+  @@index([alertedAt])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String // sha256 of the token
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+enum Role {
+  ANALYST
+  DIRECTOR
+}
+
+enum DirectorCode {
+  GB
+  MS
+  PA
+  SM
+}
+
+enum GoNoGoStatus {
+  GO
+  NO_GO
+  MAYBE
+  EVALUATE
+  BIDDING
+  SUBMITTED
+}
+
+enum QualificationStatus {
+  QUALIFIED
+  QUALIFIED_JV
+  NOT_QUALIFIED
+}
+
+enum TenderCategory {
+  PORT
+  OIL_GAS
+  SHIPYARD
+  MARITIME_BOARD
+  EPC
+  RESEARCH_OCEAN_TECH
+  SHIPPING_COMPANY
+  GOVT_DEFENCE
+  INSURANCE
+}

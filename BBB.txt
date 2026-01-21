@@ -1,0 +1,213 @@
+# Replace the variables below:
+# PROJECT_ID: your gcp project
+# REGION: scheduler region (e.g., us-central1)
+# JOB_NAME: e.g., tender-alerts-daily
+# TARGET_URL: https://your-app.example.com/api/cron/alerts
+# CRON_SECRET: must match process.env.CRON_SECRET in your app env
+# SVC_ACCOUNT: an optional service account to run the job (or use --time-zone default)
+
+gcloud scheduler jobs create http tender-alerts-daily \
+  --project=PROJECT_ID \
+  --location=REGION \
+  --schedule="0 8 * * *" \
+  --uri="TARGET_URL" \
+  --http-method=POST \
+  --headers="x-cron-secret:CRON_SECRET" \
+  --time-zone="UTC"
+
+How to do this part
+
+Great question — this is the exact point where your system becomes truly automated.
+I’ll walk you through this step-by-step in plain English, and then give you the exact commands you can run.
+
+No guesswork. No assumptions.
+
+What you are doing here
+
+You are creating a Google Cloud Scheduler job that:
+
+✔ Runs once every day
+✔ Calls your Next.js API endpoint
+✔ Triggers your alert engine
+✔ Sends deadline reminders to Directors
+
+This replaces manual Excel checking forever.
+
+Prerequisites (One-time setup)
+
+You need:
+
+A Google Cloud Project
+
+Billing enabled
+
+Cloud Scheduler API enabled
+
+Your app deployed (Vercel or Cloud Run)
+
+Your API endpoint live:
+
+https://your-app-domain/api/cron/alerts
+
+Step 1 — Install Google Cloud CLI
+
+If you don’t have it yet:
+
+Windows
+
+Download and install:
+https://cloud.google.com/sdk/docs/install
+
+Mac
+brew install google-cloud-sdk
+
+Linux
+curl https://sdk.cloud.google.com | bash
+
+
+Then restart terminal.
+
+Step 2 — Login to Google Cloud
+gcloud auth login
+
+
+This opens browser → login with your Google account.
+
+Then set your project:
+
+gcloud config set project YOUR_PROJECT_ID
+
+
+Example:
+
+gcloud config set project tender-management-prod
+
+Step 3 — Enable Cloud Scheduler API
+gcloud services enable cloudscheduler.googleapis.com
+
+
+Also enable App Engine (required internally by scheduler):
+
+gcloud app create --region=us-central
+
+
+(You only do this once.)
+
+Step 4 — Get Your App URL
+
+If hosted on Vercel:
+
+https://your-project.vercel.app
+
+
+Your cron endpoint will be:
+
+https://your-project.vercel.app/api/cron/alerts
+
+
+If hosted on Cloud Run:
+
+https://your-service-xyz.run.app/api/cron/alerts
+
+Step 5 — Generate CRON_SECRET
+
+Generate a strong secret:
+
+openssl rand -hex 32
+
+
+Example output:
+
+9f4c82f4b7c61a8d2c3d6b5e9a1c0e44b7e7a1f3d2a9b4c6e8d0f5a9b1c3e7f2
+
+
+Put this in your .env:
+
+CRON_SECRET=9f4c82f4b7c61a8d2c3d6b5e9a1c0e44b7e7a1f3d2a9b4c6e8d0f5a9b1c3e7f2
+
+
+Deploy your app again so it gets this env variable.
+
+Step 6 — Create the Scheduler Job
+
+Now run this command (replace values):
+
+gcloud scheduler jobs create http tender-alerts-daily \
+  --project=tender-management-prod \
+  --location=us-central1 \
+  --schedule="0 8 * * *" \
+  --uri="https://your-project.vercel.app/api/cron/alerts" \
+  --http-method=POST \
+  --headers="x-cron-secret:9f4c82f4b7c61a8d2c3d6b5e9a1c0e44b7e7a1f3d2a9b4c6e8d0f5a9b1c3e7f2" \
+  --time-zone="UTC"
+
+Example (realistic)
+gcloud scheduler jobs create http tender-alerts-daily \
+  --project=tender-management-prod \
+  --location=us-central1 \
+  --schedule="0 8 * * *" \
+  --uri="https://tender-system.vercel.app/api/cron/alerts" \
+  --http-method=POST \
+  --headers="x-cron-secret:9f4c82f4b7c61a8d2c3d6b5e9a1c0e44b7e7a1f3d2a9b4c6e8d0f5a9b1c3e7f2" \
+  --time-zone="UTC"
+
+Step 7 — Test it manually
+
+Trigger it once manually:
+
+gcloud scheduler jobs run tender-alerts-daily --location=us-central1
+
+
+Then check:
+
+Your app logs
+
+Database AlertLog table
+
+Director email inbox / Slack
+
+Step 8 — Verify Job Exists
+gcloud scheduler jobs list --location=us-central1
+
+
+You should see:
+
+tender-alerts-daily
+
+What happens every day now?
+
+At 08:00 UTC every day:
+
+Cloud Scheduler → calls
+
+POST /api/cron/alerts
+
+
+Your system:
+✔ Finds tenders with deadline ≤ 7 days
+✔ Skips SUBMITTED
+✔ Sends alerts
+✔ Logs them
+✔ Prevents duplicates
+
+Fully automated.
+
+Summary
+
+You are creating a serverless daily robot that runs your tender alert system.
+
+Once this is done:
+❌ No more manual Excel checking
+❌ No more forgotten deadlines
+❌ No more missed tenders
+✅ Directors get automatic reminders
+
+If you'd like, next I can help you:
+
+Connect SendGrid properly
+
+Setup Slack alerts
+
+Add alert history UI to dashboard
+
+Add escalation logic (T-3 days, T-1 day, etc.)

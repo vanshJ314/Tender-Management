@@ -1,0 +1,21 @@
+model Category {
+  id       String  @id @default(uuid())
+  name     String  @unique
+  isActive Boolean @default(true)
+
+  tenders TenderCategory[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TenderCategory {
+  tenderId   String
+  categoryId String
+
+  tender   Tender   @relation(fields: [tenderId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@id([tenderId, categoryId])
+  @@index([categoryId])
+}

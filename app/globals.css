@@ -1,0 +1,32 @@
+@import "tailwindcss";
+
+/* Base theme */
+:root {
+  --radius: 0.625rem;
+  --background: #f9fafb;
+  --foreground: #0f172a;
+}
+
+/* Base resets */
+html, body {
+  height: 100%;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Dashboard helpers */
+.card {
+  @apply bg-white rounded-lg border shadow-sm;
+}
