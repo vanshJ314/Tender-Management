@@ -1,9 +1,10 @@
 import { GoNoGoStatus } from "@prisma/client";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/authorize";
+import { requireDirector } from "@/lib/authorize";
 import { logAudit } from "@/lib/audit";
 import { updateTenderSchema } from "@/lib/validators/tender";
+import { requireAuth } from "@/lib/authorize";
 
 /**
  * GET /api/tenders/:id
@@ -49,7 +50,11 @@ export async function PUT(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireAuth();
+    const user = (await requireAuth()) as {
+      id: string;
+      role: string;
+    };
+
     const { id } = await context.params;
 
     if (!id) {
@@ -153,9 +158,10 @@ export async function PUT(
     // DIRECTOR ENFORCEMENT
     // --------------------
 
+    // Normalize role comparison to be robust against casing differences.
     if (
       (status === GoNoGoStatus.GO || status === GoNoGoStatus.NO_GO) &&
-      user.role !== "Director"
+      String(user.role).toUpperCase() !== "DIRECTOR"
     ) {
       return NextResponse.json(
         { error: "Only Directors can set GO or NO-GO status" },
@@ -207,16 +213,86 @@ export async function PUT(
       },
     });
 
-
     // --------------------
     // AUDIT LOG
     // --------------------
 
-    await logAudit("Tender", id, "UPDATE", existing, updated, user.id);
+    try {
+      await logAudit(
+        "Tender",
+        id,           // entityId — use the id we awaited from params
+        "UPDATE",
+        existing,     // oldData snapshot
+        updated,      // newData snapshot
+        user.id,      // changedBy
+        id            // tenderId relation (helps linking audit rows)
+      );
+    } catch (auditErr) {
+      // log but do not fail the API if audit writing fails
+      console.error("Audit logging failed (non-fatal):", auditErr);
+    }
+
 
     return NextResponse.json(updated);
   } catch (err: any) {
     console.error("Tender update error:", err);
     return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+/**
+ * DELETE /api/tenders/:id
+ * Director-only permanent delete with audit snapshot
+ */
+export async function DELETE(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+) {
+  try {
+    const user = await requireDirector();
+    const { id } = await context.params;
+
+    if (!id) {
+      return NextResponse.json({ error: "Missing tender id" }, { status: 400 });
+    }
+
+    const tender = await prisma.tender.findUnique({
+      where: { id },
+      include: {
+        documents: true,
+      },
+    });
+
+    if (!tender) {
+      return NextResponse.json({ error: "Tender not found" }, { status: 404 });
+    }
+
+    // Audit snapshot BEFORE delete
+    await logAudit(
+      "Tender",
+      tender.id,
+      "DELETE",
+      tender,
+      null,
+      user.id,
+      tender.id
+    );
+
+
+    // Hard delete (documents will cascade via onDelete: Cascade)
+    await prisma.tender.delete({
+      where: { id: tender.id },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error: any) {
+    console.error("Tender DELETE error:", error);
+    if (error.message.includes("Unauthorized")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    if (error.message.includes("Forbidden")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
   }
 }

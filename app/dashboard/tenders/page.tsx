@@ -8,11 +8,17 @@ export const metadata = {
 
 export default function TendersPage() {
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold mb-4">Tenders</h1>
+    <div className="p-6 space-y-4">
+      <div>
+        <h1 className="text-2xl font-semibold">Tenders</h1>
+        <p className="text-sm text-gray-500">
+          All active tenders
+        </p>
+      </div>
+
       {/* Client component */}
       {/* @ts-expect-error */}
-      <TenderTable />
+      <TenderTable mode="active" />
     </div>
   );
 }

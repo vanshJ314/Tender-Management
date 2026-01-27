@@ -23,7 +23,7 @@ model User {
   uploadedDocs        Document[]
   allottedTenders     Tender[]             @relation("AllottedDirector")
   searchedTenders     Tender[]             @relation("SearchBy")
-  closedTenders       Tender[]             @relation("ClosedBy")
+  archivedTenders     Tender[]             @relation("ArchivedBy")
   passwordResetTokens PasswordResetToken[]
 
   @@index([role])
@@ -31,37 +31,48 @@ model User {
 }
 
 model Tender {
-  id                   String               @id @default(uuid())
-  tenderPublishDate    DateTime?
-  searchDate           DateTime
-  submissionDeadline   DateTime
-  companyName          String
-  tenderSubject        String
-  tenderNumber         String?
-  location             String?
-  categories           TenderCategory[]
-  alerts               AlertLog[]
-  goNoGoStatus         GoNoGoStatus?
-  qualificationStatus  QualificationStatus?
-  searchById           String
-  remarks1             String?
-  remarks2             String?
-  remarks3             String?
-  remarks4             String?
-  aiSummary            String?
-  createdAt            DateTime             @default(now())
-  updatedAt            DateTime             @updatedAt
+  id String @id @default(uuid())
+
+  tenderPublishDate  DateTime?
+  searchDate         DateTime
+  submissionDeadline DateTime
+
+  companyName   String
+  tenderSubject String
+  tenderNumber  String?
+  location      String?
+
+  categories TenderCategory[]
+
+  alerts AlertLog[]
+
+  goNoGoStatus        GoNoGoStatus?
+  qualificationStatus QualificationStatus?
+
+  searchById String
+  searchBy   User   @relation("SearchBy", fields: [searchById], references: [id])
+
   allottedDirectorCode DirectorCode?
-  auditLogs            AuditLog[]           @relation("TenderAuditLogs")
-  documents            Document[]
-  searchBy             User                 @relation("SearchBy", fields: [searchById], references: [id])
+  allottedDirector     User?         @relation("AllottedDirector", fields: [allottedDirectorCode], references: [directorCode])
 
-  allottedDirector User? @relation("AllottedDirector", fields: [allottedDirectorCode], references: [directorCode])
+  remarks1 String?
+  remarks2 String?
+  remarks3 String?
+  remarks4 String?
 
-  isActive     Boolean   @default(true)
+  aiSummary String?
+
+  documents Document[]
+  auditLogs AuditLog[] @relation("TenderAuditLogs")
+
+  // Archive lifecycle (soft delete)
+  isActive     Boolean   @default(true) // true = active, false = archived
   archivedAt   DateTime?
   archivedById String?
-  archivedBy   User?     @relation("ClosedBy", fields: [archivedById], references: [id])
+  archivedBy   User?     @relation("ArchivedBy", fields: [archivedById], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([searchDate])
   @@index([submissionDeadline])

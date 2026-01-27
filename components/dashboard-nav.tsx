@@ -9,12 +9,14 @@ export default function DashboardNav() {
   const { data: session } = useSession();
   const pathname = usePathname();
 
-  const navItems = [
+    const navItems = [
     { href: "/dashboard", label: "Dashboard" },
     { href: "/dashboard/tenders", label: "All Tenders" },
     { href: "/dashboard/tenders/new", label: "New Tender" },
+    { href: "/dashboard/archive", label: "Archive" },   
     { href: "/dashboard/audit", label: "Audit Log" },
   ];
+
 
   // pick only the most specific matching route
   const activeHref = useMemo(() => {

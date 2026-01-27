@@ -40,11 +40,17 @@ type Tender = {
   documents?: Array<any>;
 };
 
-export default function TenderDetailTabs({ tender }: { tender: Tender }) {
+export default function TenderDetailTabs({
+  tender,
+  readOnly = false,
+}: {
+  tender: Tender;
+  readOnly?: boolean;
+}) {
   const router = useRouter();
 
   // editing mode (when true, fields are editable)
-  const [editing, setEditing] = useState(true);
+  const [editing, setEditing] = useState(!readOnly);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -83,6 +89,10 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
     e?.preventDefault();
     setError(null);
 
+    if (readOnly) {
+      setError("Archived tenders are read-only. Unarchive to edit.");
+      return;
+    }
     const v = validate();
     if (v) {
       setError(v);
@@ -322,7 +332,10 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                     {!editing ? (
                       <button
                         type="button"
-                        onClick={() => setEditing(true)}
+                        onClick={() => {
+                          if (readOnly) return;
+                          setEditing(true);
+                        }}
                         className="px-4 py-2 border rounded text-sm"
                       >
                         Edit
@@ -338,7 +351,7 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                         </button>
                         <button
                           type="submit"
-                          disabled={saving}
+                          disabled={saving || readOnly}
                           className="px-4 py-2 bg-slate-800 text-white rounded text-sm"
                         >
                           {saving ? "Saving..." : "Save Changes"}
@@ -425,7 +438,11 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                   <div className="mt-6">
                     {!editing ? (
                       <button
-                        onClick={() => setEditing(true)}
+                        onClick={() => {
+                          if (readOnly) return;
+                          setEditing(true);
+                        }}
+
                         className="px-4 py-2 border rounded text-sm"
                       >
                         Edit
@@ -441,7 +458,7 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                         <button
                           onClick={handleSave}
                           className="px-4 py-2 bg-slate-800 text-white rounded text-sm"
-                          disabled={saving}
+                          disabled={saving || readOnly}
                         >
                           {saving ? "Saving..." : "Save Changes"}
                         </button>
@@ -508,7 +525,11 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                   <div className="mt-6">
                     {!editing ? (
                       <button
-                        onClick={() => setEditing(true)}
+                        onClick={() => {
+                          if (readOnly) return;
+                          setEditing(true);
+                        }}
+
                         className="px-4 py-2 border rounded text-sm"
                       >
                         Edit
@@ -524,7 +545,7 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
                         <button
                           onClick={handleSave}
                           className="px-4 py-2 bg-slate-800 text-white rounded text-sm"
-                          disabled={saving}
+                          disabled={saving || readOnly}
                         >
                           {saving ? "Saving..." : "Save Changes"}
                         </button>
@@ -553,14 +574,35 @@ export default function TenderDetailTabs({ tender }: { tender: Tender }) {
               <div className="bg-white rounded-md border p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="font-semibold">Documents ({tender.documents?.length || 0})</h4>
-                  <button onClick={() => {
-                    const el = document.querySelector(`#tender-doc-uploader-${tender.id}`);
-                    if (el) (el as HTMLElement).scrollIntoView({ behavior: "smooth", block: "center" });
-                  }} className="px-3 py-1 bg-slate-800 text-white rounded text-sm">Upload</button>
+                  <button
+                    disabled={readOnly}
+                    onClick={() => {
+                      if (readOnly) return;
+                      const el = document.querySelector(`#tender-doc-uploader-${tender.id}`);
+                      if (el) (el as HTMLElement).scrollIntoView({ behavior: "smooth", block: "center" });
+                    }}
+                    className={`px-3 py-1 rounded text-sm ${
+                      readOnly
+                        ? "bg-gray-300 text-gray-600 cursor-not-allowed"
+                        : "bg-slate-800 text-white"
+                    }`}
+                  >
+                    Upload
+                  </button>
+
                 </div>
 
                 <div id={`tender-doc-uploader-${tender.id}`} className="mb-3">
-                  <DocumentUploader tenderId={tender.id} onUploaded={onDocumentUploaded} />
+                  {!readOnly && (
+                    <DocumentUploader tenderId={tender.id} onUploaded={onDocumentUploaded} />
+                  )}
+
+                  {readOnly && (
+                    <div className="text-sm text-gray-500">
+                      Documents cannot be uploaded for archived tenders.
+                    </div>
+                  )}
+
                 </div>
 
                 <div>

@@ -6,16 +6,27 @@ export async function logAudit(
   action: string,
   oldData: any,
   newData: any,
-  userId: string
+  userId: string,
+
+  tenderId?: string   // ✅ add this
 ) {
-  await prisma.auditLog.create({
-    data: {
-      entity,
-      entityId,
-      action,
-      oldData,
-      newData,
-      changedById: userId,
-    },
-  });
+  try {
+    const safeOld = oldData ? JSON.parse(JSON.stringify(oldData)) : null;
+    const safeNew = newData ? JSON.parse(JSON.stringify(newData)) : null;
+
+    await prisma.auditLog.create({
+      data: {
+        entity,
+        entityId,
+        action,
+        oldData: safeOld,
+        newData: safeNew,
+        changedById: userId,
+        tenderId: tenderId ?? null,
+      },
+    });
+  } catch (err) {
+    // IMPORTANT: do not rethrow — log and move on.
+    console.error("logAudit error (non-fatal):", err);
+  }
 }

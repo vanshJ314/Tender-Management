@@ -19,16 +19,26 @@ async function getDashboardData() {
 
   const [totalTenders, submittedCount, inProgressCount, urgentTenders, statusCounts, directorCounts, recentTenders] =
     await Promise.all([
-      prisma.tender.count(),
-      prisma.tender.count({ where: { goNoGoStatus: "SUBMITTED" } }),
+      prisma.tender.count({ where: { isActive: true } }),
+
       prisma.tender.count({
-        where: { goNoGoStatus: { in: ["GO", "MAYBE", "EVALUATE", "BIDDING"] } },
+        where: { goNoGoStatus: "SUBMITTED", isActive: true },
       }),
+
+      prisma.tender.count({
+        where: {
+          goNoGoStatus: { in: ["GO", "MAYBE", "EVALUATE", "BIDDING"] },
+          isActive: true,
+        },
+      }),
+
       prisma.tender.findMany({
         where: {
           submissionDeadline: { gte: now, lte: in7Days },
           goNoGoStatus: { not: "SUBMITTED" },
+          isActive: true,
         },
+
         orderBy: { submissionDeadline: "asc" },
         take: 5,
         select: {
@@ -40,15 +50,25 @@ async function getDashboardData() {
       }),
       prisma.tender.groupBy({
         by: ["goNoGoStatus"],
+        where: { isActive: true },
         _count: { id: true },
       }),
+
       prisma.tender.groupBy({
         by: ["allottedDirectorCode"],
+        where: {
+          isActive: true,
+          allottedDirectorCode: { not: null },
+        },
         _count: { id: true },
       }),
+
+
       prisma.tender.findMany({
+        where: { isActive: true },
         orderBy: { updatedAt: "desc" },
         take: 5,
+
         select: {
           id: true,
           companyName: true,

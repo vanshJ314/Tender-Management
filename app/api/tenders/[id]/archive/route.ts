@@ -1,22 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireDirector } from "@/lib/authorize";
+import { requirePermission } from "@/lib/authorize-action"; // ✅ central permission layer
 import { logAudit } from "@/lib/audit";
 
 /**
  * PATCH /api/tenders/:id/archive
  * Excel-style archive (no deletion)
- * Director only
+ * Analyst + Director allowed
  */
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
   try {
-    const user = await requireDirector();
+    // ✅ Centralized permission enforcement
+    const user = await requirePermission("TENDER_ARCHIVE");
+
+    // Next.js App Router params must be awaited
+    const { id } = await context.params;
+
+    if (!id) {
+      return NextResponse.json({ error: "Missing tender id" }, { status: 400 });
+    }
 
     const tender = await prisma.tender.findUnique({
-      where: { id: params.id },
+      where: { id },
     });
 
     if (!tender) {
@@ -31,7 +39,7 @@ export async function PATCH(
     }
 
     const archivedTender = await prisma.tender.update({
-      where: { id: params.id },
+      where: { id },
       data: {
         isActive: false,
         archivedAt: new Date(),
@@ -45,16 +53,21 @@ export async function PATCH(
       "ARCHIVE",
       tender,
       archivedTender,
-      user.id
+      user.id,
+      tender.id
     );
+
+
 
     return NextResponse.json(archivedTender);
   } catch (error: any) {
-    if (error.message.includes("Unauthorized")) {
+    console.error("Archive tender error:", error);
+
+    if (error.message?.includes("Unauthorized")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (error.message.includes("Forbidden")) {
+    if (error.message?.includes("Forbidden")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
